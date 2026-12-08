@@ -53,7 +53,12 @@ const SAMPLE = { id: 'beispiel', titel: 'Instrumente erkennen', klasse: '6c', st
   ], strategien: null };
 
 /* ---------- Gemeinsame Helfer ---------- */
-const scene = (w) => { const k = uid(4); return w.scene.replace(/id="(\w+)"/g, 'id="$1' + k + '"').replace(/url\(#(\w+)\)/g, 'url(#$1' + k + ')'); };
+const AMB = {
+  riff: () => `<svg class="amb" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff" opacity=".55">${Array.from({ length: 22 }, (_, i) => `<circle class="bub" cx="${(i * 211) % 1600}" cy="880" r="${3 + (i % 4) * 2}" style="animation-delay:${(i % 8) * 0.9}s"/>`).join('')}</g></svg>`,
+  sternbild: () => `<svg class="amb" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff">${Array.from({ length: 40 }, (_, i) => `<circle class="tw" cx="${(i * 389) % 1600}" cy="${(i * 151) % 700}" r="${1 + (i % 3) * 0.6}" style="animation-delay:${(i % 9) * 0.5}s"/>`).join('')}</g></svg>`,
+  weltraum: () => `<svg class="amb" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff">${Array.from({ length: 26 }, (_, i) => `<circle class="tw" cx="${(i * 263) % 1600}" cy="${(i * 97) % 380}" r="${1 + (i % 3)}" style="animation-delay:${(i % 7) * 0.4}s"/>`).join('')}</g></svg>`
+};
+const scene = (w, small) => { const k = uid(4); const svg = w.scene.replace(/id="(\w+)"/g, 'id="$1' + k + '"').replace(/url\(#(\w+)\)/g, 'url(#$1' + k + ')'); return svg + `<div class="bgimg" style="background-image:url('bg/${w.id}${small ? '-s' : ''}.jpg')"></div>` + (!small && AMB[w.id] ? AMB[w.id]() : ''); };
 const world = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
 function lum(hex) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 let curFont = '';
@@ -200,7 +205,7 @@ function renderSetup() {
   const w = world(L.welt);
   const rec = (x) => x.stufen.includes(L.stufe);
   const wcards = [...WORLDS].sort((a, b) => rec(b) - rec(a)).map((x) => `<button class="wcard" data-w="${x.id}" aria-pressed="${x.id === L.welt}">
-      <div class="wprev"><div class="bgs" aria-hidden="true">${scene(x)}</div><div class="figs" aria-hidden="true">${[0, 0.34, 0.67, 1].map((p, i) => `<svg viewBox="0 0 200 240">${x.draw(rng('prev' + i + x.id), p, { initials: 'LW' })}</svg>`).join('')}</div></div>
+      <div class="wprev"><div class="bgs" aria-hidden="true">${scene(x, true)}</div><div class="figs" aria-hidden="true">${[0, 0.34, 0.67, 1].map((p, i) => `<svg viewBox="0 0 200 240">${x.draw(rng('prev' + i + x.id), p, { initials: 'LW' })}</svg>`).join('')}</div></div>
       <div class="wname">${esc(x.name)}<small>${rec(x) ? 'passt zur Stufe' : x.stufen.map((s) => ({ u: '5–7', m: '8–10', o: '11–13' }[s])).join(', ')}</small></div></button>`).join('');
   const goals = L.ziele.map((z, i) => `<div class="goal" data-i="${i}">
       <div class="gh"><span class="num">${i + 1}</span><label class="f grow" for="zt${i}" style="margin:0">Ziel ${i + 1} (Ich kann …)</label>${L.ziele.length > 1 ? `<button class="iconbtn" data-act="delgoal" data-i="${i}" aria-label="Ziel ${i + 1} entfernen">${I('trash')}</button>` : ''}</div>
@@ -371,6 +376,7 @@ function fitGrid(figs, n) {
   n = Math.max(1, n); const W = figs.clientWidth - 48, H = figs.clientHeight; let best = { c: 1, w: 0 };
   for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c); const w = Math.min(W / c - 10, ((H / r) - 4) * 0.8, 260); if (w > best.w) best = { c, w }; }
   figs.style.gridTemplateColumns = `repeat(${best.c}, ${Math.floor(best.w)}px)`;
+  const R = Math.ceil(n / best.c); figs.querySelectorAll('.cell').forEach((c, i) => { const r = Math.floor(i / best.c); c.style.setProperty('--sc', R > 1 ? (0.78 + 0.22 * r / (R - 1)).toFixed(3) : 1); });
 }
 addEventListener('resize', () => { const f = $('#figs'); if (f && S) fitGrid(f, Object.keys(S.students).length); });
 function drawCell(st) {
