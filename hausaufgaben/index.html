@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FFF8EC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hausaufgaben-Uhr">
+<title>Hausaufgaben-Uhr</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23FBBF24'/><path d='M50 50 L50 4 A46 46 0 0 1 96 50 Z' fill='%233B82F6'/></svg>">
+<style>
+:root{
+  --bg:#FFF8EC; --card:#FFFFFF; --ink:#1F2937; --muted:#6B7280; --line:#EDE6D8;
+  --work:#3B82F6; --work-soft:#BFDBFE; --play:#FBBF24; --play-deep:#D97706;
+  --dawdle:#F87171; --break:#34D399; --star:#F59E0B;
+  --r:22px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;}
+body{padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 14px);
+  display:flex;flex-direction:column;align-items:center;user-select:none}
+.app{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;padding-top:12px}
+h1{font-size:22px;margin:4px 0 0;text-align:center;letter-spacing:.2px}
+.sub{color:var(--muted);text-align:center;font-size:14px;margin:0}
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 2px 0 var(--line),0 8px 24px rgba(120,90,30,.06)}
+.hidden{display:none!important}
+label.row{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:15px}
+label.row b{font-size:22px;color:var(--work)}
+.hint{color:var(--muted);font-size:12.5px;margin:2px 0 10px}
+input[type=range]{width:100%;height:44px;-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--work-soft),var(--work))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border-radius:50%;background:#fff;border:4px solid var(--work);margin-top:-11px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-track{height:10px;border-radius:6px;background:var(--work-soft)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:4px solid var(--work)}
+input[type=time]{font:inherit;font-size:22px;font-weight:800;border:2px solid var(--line);border-radius:14px;padding:6px 10px;color:var(--play-deep);background:#fff}
+.btn{appearance:none;border:0;border-radius:18px;font:inherit;font-weight:800;font-size:18px;padding:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:var(--work);box-shadow:0 4px 0 rgba(0,0,0,.15);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.btn.play{background:var(--play);color:#4A2F00}
+.btn.dawdle{background:var(--dawdle)}
+.btn.break{background:var(--break);color:#053B2A}
+.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.btn.small{font-size:14px;padding:10px 12px;border-radius:14px}
+.btn.on{outline:4px solid rgba(0,0,0,.18);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+/* Torte */
+.pie-wrap{position:relative;width:min(84vw,340px);aspect-ratio:1;margin:0 auto}
+.pie-wrap svg{width:100%;height:100%;overflow:visible}
+.pie-center{position:absolute;inset:22%;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:inset 0 0 0 6px var(--bg)}
+.pie-center .big{font-size:clamp(40px,13vw,58px);font-weight:900;line-height:1;color:var(--play-deep);font-variant-numeric:tabular-nums}
+.pie-center .unit{font-size:14px;font-weight:800;color:var(--play-deep);margin-top:2px}
+.pie-center .ico{font-size:30px;line-height:1;margin-bottom:4px}
+.dawdling .pie-center .big{color:var(--dawdle);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(.94);opacity:.75}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;font-size:13px;font-weight:700}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+/* Blöcke */
+.blocks{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.blk{width:52px;height:52px;border-radius:16px;background:#F3EEE4;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:28px}
+.blk .fill{position:absolute;left:0;bottom:0;width:100%;background:var(--work-soft);transition:height .4s}
+.blk .s{position:relative;filter:grayscale(1) opacity(.35);transition:filter .3s,transform .3s}
+.blk.done{background:#FEF3C7}.blk.done .fill{background:transparent}
+.blk.done .s{filter:none;transform:scale(1.15)}
+.status{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:17px;padding:10px;border-radius:16px}
+.status.work{background:#DBEAFE;color:#1E40AF}.status.dawdle{background:#FEE2E2;color:#991B1B}.status.break{background:#D1FAE5;color:#065F46}
+.mini{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:700;padding:0 4px}
+.mini b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* Medaillen */
+.medals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.medal{border:3px solid var(--line);border-radius:18px;background:#fff;padding:10px 4px;text-align:center;font-weight:800;cursor:pointer}
+.medal .m{font-size:40px;line-height:1.1}.medal small{display:block;color:var(--muted);font-size:11.5px;font-weight:700}
+.medal.sel{border-color:var(--play);background:#FFFBEB;transform:scale(1.04)}
+
+/* Check */
+.check{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;border:3px solid var(--line);background:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.check .ic{font-size:34px;filter:grayscale(1) opacity(.4)}
+.check.ok{border-color:var(--break);background:#ECFDF5}.check.ok .ic{filter:none}
+
+/* Overlay */
+.overlay{position:fixed;inset:0;background:rgba(31,41,55,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.overlay .card{max-width:400px;width:100%;text-align:center;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.huge{font-size:72px;line-height:1}
+.confetti{position:fixed;top:-20px;font-size:24px;z-index:30;pointer-events:none;animation:fall 2.2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+
+/* Verlauf */
+.hist{display:flex;align-items:flex-end;gap:8px;height:90px;padding-top:6px}
+.hist .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);font-weight:700}
+.hist .b{width:100%;border-radius:8px 8px 4px 4px;background:var(--dawdle);min-height:4px}
+.hist .b.zero{background:var(--break)}
+details{font-size:14px;color:var(--muted)}details summary{font-weight:800;color:var(--ink);cursor:pointer;padding:4px 0}
+details li{margin:4px 0}
+.foot{font-size:11.5px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ========== EINSTELLEN (Eltern) ========== -->
+  <section id="setup">
+    <h1>⏱️ Hausaufgaben-Uhr</h1>
+    <p class="sub">Arbeitszeit und Spielzeit auf einen Blick</p>
+
+    <div class="card" style="margin-top:14px">
+      <label class="row">Hausaufgaben-Zeit <b><span id="vGoal">30</span> Min</b></label>
+      <p class="hint">So lange sollte es konzentriert dauern (NRW-Richtwert Kl. 1–2: 30 Min).</p>
+      <input type="range" id="goal" min="5" max="60" step="5" value="30">
+
+      <label class="row" style="margin-top:6px">Arbeitsblock <b><span id="vBlock">10</span> Min</b></label>
+      <p class="hint">Nach jedem Block gibt's einen Stern ⭐ und eine kurze Bewegungspause.</p>
+      <input type="range" id="block" min="5" max="15" step="1" value="10">
+
+      <label class="row" style="margin-top:6px">Bewegungspause <b><span id="vBreak">2</span> Min</b></label>
+      <input type="range" id="brk" min="0" max="5" step="1" value="2">
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div><div style="font-weight:700">Abendprogramm ab</div><div class="hint" style="margin:0">Ende der Spielzeit</div></div>
+        <input type="time" id="end" value="19:00">
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="pie-wrap" id="prevPie"></div>
+      <p class="sub" id="prevTxt" style="margin-top:10px"></p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div style="font-weight:800;text-align:center;margin-bottom:10px">🔮 Was schaffst du heute?</div>
+      <div class="medals" id="medals">
+        <div class="medal" data-m="gold"><div class="m">🥇</div>fast kein<br>Trödeln<small>höchstens 2 Min</small></div>
+        <div class="medal" data-m="silber"><div class="m">🥈</div>wenig<br>Trödeln<small>höchstens 5 Min</small></div>
+        <div class="medal" data-m="bronze"><div class="m">🥉</div>ein bisschen<br>Trödeln<small>höchstens 10 Min</small></div>
+      </div>
+      <p class="hint" style="text-align:center;margin:8px 0 0">Das Kind tippt selbst. Am Ende sehen wir, ob es stimmt.</p>
+    </div>
+
+    <button class="btn play" id="startBtn" style="width:100%;margin-top:14px;font-size:22px;padding:20px">▶ Los geht's!</button>
+
+    <div class="card" style="margin-top:14px" id="histCard">
+      <div style="font-weight:800">📈 Trödel-Minuten der letzten Tage</div>
+      <div class="hist" id="hist"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <details>
+        <summary>Für Eltern: So wirkt die Uhr am besten</summary>
+        <ul>
+          <li><b>Vorher kurz planen:</b> Aufgaben zusammen anschauen und in Blöcke teilen („Erst die Lese-Seite, dann die Rechen-Seite“). Ein konkreter Plan („Wenn ich den Stift hinlege, dann …“) hilft Kindern nachweislich beim Dranbleiben.</li>
+          <li><b>Platz frei machen:</b> Interessante Hefte, Malsachen und Spielzeug außer Sicht. Weniger Versuchung heißt weniger Trödel-Knopf.</li>
+          <li><b>Trödeln ruhig markieren:</b> Knopf drücken, auf die Torte zeigen, nicht schimpfen. Die Torte erklärt es. Sobald er weiterarbeitet, sofort zurückschalten.</li>
+          <li><b>Fragen zum Thema</b> sind kein Trödeln. Fragen, die nichts mit der Aufgabe zu tun haben: „Merk sie dir für die Pause!“</li>
+          <li><b>Pausen sind Arbeit fürs Gehirn:</b> Aufstehen und Bewegen in der Pause ist erlaubt und erwünscht. So muss er nicht während der Arbeit aufstehen.</li>
+          <li><b>Erst ordentlich, dann fertig:</b> Der Qualitäts-Check am Ende verhindert, dass Schnell-Hinschludern belohnt wird.</li>
+          <li><b>Loben, was er tut, nicht wer er ist:</b> „Du hast den ganzen Block durchgehalten!“ statt „Du bist schlau“.</li>
+        </ul>
+      </details>
+    </div>
+    <p class="foot">Läuft offline · speichert nur auf diesem Handy · keine Konten, kein Tracking</p>
+  </section>
+
+  <!-- ========== LÄUFT ========== -->
+  <section id="run" class="hidden">
+    <div class="status work" id="status">✏️ Arbeitszeit</div>
+    <div class="pie-wrap" id="livePie"></div>
+    <div class="legend">
+      <span><i style="background:var(--work)"></i>gearbeitet</span>
+      <span><i style="background:var(--work-soft)"></i>noch zu tun</span>
+      <span><i style="background:var(--dawdle)"></i>getrödelt</span>
+      <span><i style="background:var(--break)"></i>Pause</span>
+      <span><i style="background:var(--play)"></i>Spielzeit</span>
+    </div>
+    <div class="blocks" id="blocks"></div>
+    <div class="mini"><span>Block: <b id="blkLeft">–</b></span><span>Trödeln: <b id="dawdleMin">0:00</b> <span id="medalNow"></span></span></div>
+    <div class="grid2">
+      <button class="btn dawdle" id="dawdleBtn">🐌 Trödelt</button>
+      <button class="btn" id="workBtn">✏️ Arbeitet</button>
+    </div>
+    <div class="grid2">
+      <button class="btn break" id="breakBtn">🤸 Pause</button>
+      <button class="btn play" id="doneBtn">✅ Fertig</button>
+    </div>
+    <button class="btn ghost small" id="abortBtn">Abbrechen</button>
+  </section>
+
+  <!-- ========== QUALITÄTS-CHECK ========== -->
+  <section id="check" class="hidden">
+    <h1>🔍 Erst prüfen, dann fertig</h1>
+    <p class="sub">Gemeinsam anschauen und antippen</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px" id="checks">
+      <div class="check" data-c="0"><span class="ic">✅</span>Alle Aufgaben gemacht</div>
+      <div class="check" data-c="1"><span class="ic">✏️</span>Ordentlich geschrieben</div>
+      <div class="check" data-c="2"><span class="ic">🔍</span>Selbst nachgeschaut</div>
+    </div>
+    <button class="btn play" id="checkOk" style="width:100%;font-size:20px" disabled>🎉 Wirklich fertig!</button>
+    <button class="btn ghost" id="checkBack" style="width:100%">✏️ Noch kurz verbessern</button>
+  </section>
+
+  <!-- ========== GESCHAFFT ========== -->
+  <section id="done" class="hidden">
+    <h1 id="doneTitle">Geschafft! 🎉</h1>
+    <div class="pie-wrap" id="donePie"></div>
+    <div class="card" style="text-align:center">
+      <div class="huge" id="doneMedal">🥇</div>
+      <div style="font-weight:800;font-size:18px;margin-top:6px" id="doneMedalTxt"></div>
+      <div class="hint" id="donePred" style="font-size:14px;margin-top:6px"></div>
+      <div class="blocks" id="doneStars" style="margin-top:10px"></div>
+    </div>
+    <div class="mini" style="font-size:14px"><span>Gearbeitet: <b id="dWork"></b></span><span>Getrödelt: <b id="dDawdle"></b></span></div>
+    <button class="btn ghost" id="newBtn" style="width:100%">↺ Neuer Tag</button>
+  </section>
+</div>
+
+<div class="overlay hidden" id="ov"><div class="card" id="ovCard"></div></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const MIN = 60000;
+const KEY = 'hu-state-v1', HKEY = 'hu-history-v1', SKEY = 'hu-settings-v1';
+const MEDALS = {gold:{e:'🥇',max:2,t:'Gold'}, silber:{e:'🥈',max:5,t:'Silber'}, bronze:{e:'🥉',max:10,t:'Bronze'}};
+const C = {work:'#3B82F6', todo:'#BFDBFE', dawdle:'#F87171', brk:'#34D399', play:'#FBBF24', over:'#9CA3AF'};
+
+let S = null;          // laufender Zustand
+let pick = null;       // Medaillen-Vorhersage
+let wakeLock = null;
+
+/* ---------- Hilfen ---------- */
+const fmt = ms => { ms = Math.max(0, ms); const s = Math.floor(ms/1000); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+const minR = ms => Math.max(0, Math.round(ms / MIN));
+function endTsFrom(hhmm, from){
+  const [h,m] = hhmm.split(':').map(Number);
+  const d = new Date(from); d.setHours(h, m, 0, 0);
+  if (d.getTime() <= from) d.setDate(d.getDate()+1);  // nach Mitternacht? dann morgen
+  return d.getTime();
+}
+function save(){ if (S) localStorage.setItem(KEY, JSON.stringify(S)); else localStorage.removeItem(KEY); }
+function buzz(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+let actx;
+function chime(up=true){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const notes = up ? [523,659,784] : [392,330];
+    notes.forEach((f,i)=>{ const o=actx.createOscillator(), g=actx.createGain();
+      o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+      const t=actx.currentTime+i*.13; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.25,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.35);
+      o.start(t); o.stop(t+.4); });
+  }catch(e){}
+}
+async function keepAwake(on){
+  try{
+    if (on && 'wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>wakeLock=null); }
+    if (!on && wakeLock){ await wakeLock.release(); wakeLock=null; }
+  }catch(e){}
+}
+function confetti(n=24){
+  const em=['⭐','🎉','✨','🌟','🎈'];
+  for(let i=0;i<n;i++){ const d=document.createElement('div'); d.className='confetti'; d.textContent=em[i%em.length];
+    d.style.left=Math.random()*100+'vw'; d.style.animationDelay=(Math.random()*.6)+'s'; d.style.fontSize=(18+Math.random()*18)+'px';
+    document.body.appendChild(d); setTimeout(()=>d.remove(),3200); }
+}
+
+/* ---------- Torte (SVG-Donut) ---------- */
+function pie(el, segs, opts={}){
+  const R=46, r=31, total = segs.reduce((a,s)=>a+Math.max(0,s.v),0) || 1;
+  let a0 = -Math.PI/2, paths='';
+  const pt=(rad,a)=>[50+rad*Math.cos(a), 50+rad*Math.sin(a)];
+  for (const s of segs){
+    const v=Math.max(0,s.v); if (v<=0) continue;
+    const frac=v/total;
+    if (frac>=.9999){ paths+=`<circle cx="50" cy="50" r="${(R+r)/2}" fill="none" stroke="${s.c}" stroke-width="${R-r}"/>`; a0+=2*Math.PI; continue; }
+    const a1=a0+frac*2*Math.PI, large=frac>.5?1:0;
+    const [x0,y0]=pt(R,a0),[x1,y1]=pt(R,a1),[x2,y2]=pt(r,a1),[x3,y3]=pt(r,a0);
+    paths+=`<path d="M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x3},${y3} Z" fill="${s.c}" ${s.pat?'fill-opacity=".95"':''} stroke="#fff" stroke-width=".8"/>`;
+    a0=a1;
+  }
+  let center = el.querySelector('.pie-center');
+  if (!el.querySelector('svg')){
+    el.innerHTML = `<svg viewBox="0 0 100 100"></svg><div class="pie-center"><div class="ico"></div><div class="big"></div><div class="unit"></div></div>`;
+    center = el.querySelector('.pie-center');
+  }
+  el.querySelector('svg').innerHTML = paths;
+  center.querySelector('.ico').textContent = opts.ico || '🎮';
+  center.querySelector('.big').textContent = opts.big ?? '';
+  center.querySelector('.unit').textContent = opts.unit ?? 'Min Spielzeit';
+}
+
+/* ---------- Berechnung ---------- */
+function calc(now = Date.now()){
+  const live = now - S.modeSince;
+  const worked = S.workedMs + (S.mode==='work' ? live : 0);
+  const dawdle = S.dawdleMs + (S.mode==='dawdle' ? live : 0);
+  const brk    = S.breakMs  + (S.mode==='break'  ? live : 0);
+  const goal = S.goal*MIN, block = S.block*MIN;
+  const blocksTotal = Math.max(1, Math.ceil(S.goal / S.block));
+  const remWork = Math.max(0, goal - worked);
+  const breaksLeft = Math.max(0, blocksTotal - 1 - S.breaksTaken - (S.mode==='break'?1:0));
+  const curBreakLeft = S.mode==='break' ? Math.max(0, S.brk*MIN - live) : 0;
+  const remBreaks = breaksLeft * S.brk*MIN + curBreakLeft;
+  const toEnd = S.endTs - now;
+  const play = toEnd - remWork - remBreaks;
+  return {worked, dawdle, brk, remWork, remBreaks, play, toEnd, blocksTotal, block, live, curBreakLeft};
+}
+function medalFor(dMin){ return dMin<=2?'gold':dMin<=5?'silber':dMin<=10?'bronze':null; }
+
+/* ---------- Einstellen ---------- */
+const settings = JSON.parse(localStorage.getItem(SKEY) || '{}');
+['goal','block','brk','end'].forEach(id => { if (settings[id]!=null) $('#'+id).value = settings[id]; });
+function readSetup(){ return {goal:+$('#goal').value, block:+$('#block').value, brk:+$('#brk').value, end:$('#end').value}; }
+function renderSetup(){
+  const v = readSetup();
+  $('#vGoal').textContent=v.goal; $('#vBlock').textContent=v.block; $('#vBreak').textContent=v.brk;
+  localStorage.setItem(SKEY, JSON.stringify(v));
+  const now=Date.now(), endTs=endTsFrom(v.end, now), total=endTs-now;
+  const nB=Math.max(1,Math.ceil(v.goal/v.block)), breaks=(nB-1)*v.brk*MIN;
+  const play=total - v.goal*MIN - breaks;
+  pie($('#prevPie'), [{v:v.goal*MIN,c:C.todo},{v:breaks,c:C.brk},{v:Math.max(0,play),c:C.play}],
+      {ico:'🎮', big: minR(play), unit:'Min Spielzeit möglich'});
+  $('#prevTxt').innerHTML = play>0
+    ? `Ohne Trödeln: <b>${nB} Block${nB>1?'s':''}</b> à ${v.block} Min, danach <b>${minR(play)} Min Spielzeit</b> bis ${v.end} Uhr.<br>Jede Trödel-Minute macht das gelbe Stück kleiner.`
+    : `Bis ${v.end} Uhr reicht die Zeit nicht für ${v.goal} Min Hausaufgaben.`;
+  renderHistory();
+}
+['goal','block','brk','end'].forEach(id => $('#'+id).addEventListener('input', renderSetup));
+document.querySelectorAll('.medal').forEach(m => m.addEventListener('click', () => {
+  pick = m.dataset.m; document.querySelectorAll('.medal').forEach(x=>x.classList.toggle('sel', x===m)); buzz(20);
+}));
+function renderHistory(){
+  const h = JSON.parse(localStorage.getItem(HKEY)||'[]').slice(-7);
+  $('#histCard').classList.toggle('hidden', !h.length);
+  if (!h.length) return;
+  const mx = Math.max(10, ...h.map(x=>x.dawdle));
+  $('#hist').innerHTML = h.map(x => {
+    const d=new Date(x.date); const day=['So','Mo','Di','Mi','Do','Fr','Sa'][d.getDay()];
+    return `<div class="bar"><span>${x.dawdle}′</span><div class="b ${x.dawdle===0?'zero':''}" style="height:${Math.max(4,x.dawdle/mx*60)}px"></div><span>${MEDALS[x.medal]?.e||'·'} ${day}</span></div>`;
+  }).join('');
+}
+
+$('#startBtn').addEventListener('click', () => {
+  const v=readSetup(), now=Date.now();
+  S = {phase:'run', start:now, endTs:endTsFrom(v.end, now), endStr:v.end, goal:v.goal, block:v.block, brk:v.brk,
+       mode:'work', modeSince:now, workedMs:0, dawdleMs:0, breakMs:0, breaksTaken:0, starsShown:0, pick, checks:[0,0,0]};
+  save(); chime(); keepAwake(true); show();
+});
+
+/* ---------- Laufen ---------- */
+function setMode(m){
+  const now=Date.now(), live=now-S.modeSince;
+  if (S.mode==='work') S.workedMs+=live; else if (S.mode==='dawdle') S.dawdleMs+=live; else if (S.mode==='break') { S.breakMs+=live; S.breaksTaken++; }
+  S.mode=m; S.modeSince=now; save(); buzz(m==='dawdle'?[60,40,60]:30); tick();
+}
+$('#dawdleBtn').addEventListener('click', ()=> S.mode!=='dawdle' && setMode('dawdle'));
+$('#workBtn').addEventListener('click',   ()=> S.mode!=='work'   && setMode('work'));
+$('#breakBtn').addEventListener('click',  ()=> { if (S.mode!=='break' && S.brk>0) setMode('break'); });
+$('#doneBtn').addEventListener('click', ()=> { setMode('check'); S.phase='check'; S.checks=[0,0,0]; save(); show(); });
+$('#abortBtn').addEventListener('click', ()=> overlay(`<div class="huge">🤔</div><h2>Wirklich abbrechen?</h2><p class="hint">Der heutige Tag wird nicht gespeichert.</p>
+  <div class="grid2"><button class="btn ghost" data-x="no">Nein</button><button class="btn dawdle" data-x="yes">Abbrechen</button></div>`,
+  x=>{ if(x==='yes'){ S=null; save(); keepAwake(false); show(); } }));
+
+function tick(){
+  if (!S || S.phase!=='run') return;
+  const now=Date.now(), k=calc(now);
+
+  // Pause automatisch beenden
+  if (S.mode==='break' && k.curBreakLeft<=0){ setMode('work'); chime(); buzz([100,60,100]); return; }
+
+  // Block geschafft?
+  const starsNow = k.remWork<=0 ? k.blocksTotal : Math.min(k.blocksTotal, Math.floor(k.worked / k.block));
+  if (starsNow > S.starsShown){
+    S.starsShown = starsNow; save(); chime(); buzz([80,50,80]); confetti(18);
+    const last = starsNow >= k.blocksTotal;
+    overlay(last
+      ? `<div class="huge">⭐</div><h2>Alle Blöcke geschafft!</h2><p class="hint">Wenn noch Aufgaben übrig sind: weitermachen. Sonst: Fertig drücken und prüfen.</p><button class="btn" data-x="ok" style="width:100%">Weiter</button>`
+      : `<div class="huge">⭐</div><h2>Block ${starsNow} geschafft!</h2><p style="font-weight:700">Zeit für eine Bewegungspause:</p><p class="hint" style="font-size:15px">${pauseIdea()}</p>
+         <div class="grid2">${S.brk>0?`<button class="btn break" data-x="pause">🤸 ${S.brk} Min Pause</button>`:''}<button class="btn" data-x="go">✏️ Weiter</button></div>`,
+      x=>{ if(x==='pause') setMode('break'); });
+  }
+
+  const dMin = k.dawdle/MIN;
+  const over = k.play < 0;
+  pie($('#livePie'), [
+      {v:k.worked, c:C.work}, {v:k.dawdle, c:C.dawdle}, {v:k.brk, c:C.brk},
+      {v:k.remWork + k.remBreaks, c:C.todo}, {v:Math.max(0,k.play), c:C.play}],
+    {ico: S.mode==='dawdle'?'🐌':S.mode==='break'?'🤸':'🎮', big: over? '0' : minR(k.play), unit: over? 'Zeit ist knapp!' : 'Min Spielzeit'});
+  document.body.classList.toggle('dawdling', S.mode==='dawdle');
+
+  const st=$('#status');
+  st.className='status '+S.mode;
+  st.textContent = S.mode==='work' ? '✏️ Arbeitszeit' : S.mode==='dawdle' ? '🐌 Trödeln – die Spielzeit schmilzt!' : `🤸 Pause – noch ${fmt(k.curBreakLeft)}`;
+
+  // Blöcke
+  let html='';
+  for (let i=0;i<k.blocksTotal;i++){
+    const blockLen = (i===k.blocksTotal-1) ? (S.goal - S.block*(k.blocksTotal-1))*MIN : k.block;
+    const p = Math.max(0, Math.min(1, (k.worked - i*k.block)/blockLen));
+    html += `<div class="blk ${p>=1?'done':''}"><div class="fill" style="height:${p*100}%"></div><span class="s">⭐</span></div>`;
+  }
+  $('#blocks').innerHTML = html;
+  const inBlock = k.remWork>0 ? k.block - (k.worked % k.block) : 0;
+  $('#blkLeft').textContent = k.remWork>0 ? 'noch '+fmt(Math.min(inBlock, k.remWork)) : 'alle ⭐';
+  $('#dawdleMin').textContent = fmt(k.dawdle);
+  const m = medalFor(dMin); $('#medalNow').textContent = m ? MEDALS[m].e : '';
+  ['dawdleBtn','workBtn','breakBtn'].forEach(id=>$('#'+id).classList.toggle('on', (id==='dawdleBtn'&&S.mode==='dawdle')||(id==='workBtn'&&S.mode==='work')||(id==='breakBtn'&&S.mode==='break')));
+  $('#breakBtn').disabled = S.brk===0;
+}
+const IDEAS=['10 Hampelmänner 🙆','Wie ein Frosch durchs Zimmer hüpfen 🐸','Ganz groß strecken, ganz klein machen 🌱','Ein Glas Wasser holen 💧','5 Mal auf einem Bein hüpfen, dann Seite wechseln 🦩','Fenster auf, 3 tiefe Atemzüge 🌬️'];
+function pauseIdea(){ return IDEAS[Math.floor(Math.random()*IDEAS.length)]; }
+
+/* ---------- Check ---------- */
+document.querySelectorAll('.check').forEach(c => c.addEventListener('click', () => {
+  const i=+c.dataset.c; S.checks[i]=S.checks[i]?0:1; save(); buzz(20); renderCheck();
+}));
+function renderCheck(){
+  document.querySelectorAll('.check').forEach(c=>c.classList.toggle('ok', !!S.checks[+c.dataset.c]));
+  $('#checkOk').disabled = S.checks.some(x=>!x);
+  $('#checkOk').style.opacity = S.checks.some(x=>!x) ? .45 : 1;
+}
+$('#checkBack').addEventListener('click', ()=>{ // Prüfzeit zählt nicht als Trödeln
+  S.phase='run'; S.mode='work'; S.modeSince=Date.now(); save(); show();
+});
+$('#checkOk').addEventListener('click', ()=>{
+  const now=Date.now();
+  S.phase='done'; S.doneAt=now; S.mode='done'; save();
+  const dMin=minR(S.dawdleMs), medal=medalFor(S.dawdleMs/MIN);
+  const h=JSON.parse(localStorage.getItem(HKEY)||'[]');
+  h.push({date:now, goal:S.goal, worked:minR(S.workedMs), dawdle:dMin, medal, pick:S.pick});
+  localStorage.setItem(HKEY, JSON.stringify(h.slice(-30)));
+  chime(); confetti(40); buzz([100,60,100,60,200]); show();
+});
+
+/* ---------- Geschafft ---------- */
+function renderDone(){
+  const now=Date.now(), playLeft=S.endTs-now;
+  const dMin=S.dawdleMs/MIN, medal=medalFor(dMin);
+  pie($('#donePie'), [{v:S.workedMs,c:C.work},{v:S.dawdleMs,c:C.dawdle},{v:S.breakMs,c:C.brk},{v:Math.max(0,playLeft),c:C.play}],
+      {ico:'🎮', big: minR(playLeft), unit: playLeft>0 ? `Min bis ${S.endStr} Uhr` : 'Abendprogramm!'});
+  $('#doneMedal').textContent = medal ? MEDALS[medal].e : '💪';
+  $('#doneMedalTxt').textContent = medal ? `${MEDALS[medal].t}-Medaille!` : 'Geschafft – morgen holen wir eine Medaille!';
+  $('#donePred').textContent = S.pick
+    ? (S.pick===medal ? `Vorhersage ${MEDALS[S.pick].e} getroffen! Du kennst dich gut. 🎯`
+       : medal && MEDALS[medal].max < MEDALS[S.pick].max ? `Sogar besser als vorhergesagt (${MEDALS[S.pick].e})! 🚀`
+       : `Vorhergesagt war ${MEDALS[S.pick].e}. Was hilft morgen gegen das Trödeln?`)
+    : '';
+  const n=Math.max(1,Math.ceil(S.goal/S.block)), got=Math.min(n,S.starsShown);
+  $('#doneStars').innerHTML = Array.from({length:n},(_,i)=>`<div class="blk ${i<got?'done':''}"><span class="s">⭐</span></div>`).join('');
+  $('#dWork').textContent = minR(S.workedMs)+' Min'; $('#dDawdle').textContent = minR(S.dawdleMs)+' Min';
+}
+$('#newBtn').addEventListener('click', ()=>{ S=null; save(); keepAwake(false); pick=null; document.querySelectorAll('.medal').forEach(x=>x.classList.remove('sel')); show(); });
+
+/* ---------- Overlay ---------- */
+function overlay(html, cb){
+  $('#ovCard').innerHTML = html; $('#ov').classList.remove('hidden');
+  $('#ovCard').querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click', ()=>{ $('#ov').classList.add('hidden'); cb && cb(b.dataset.x); }));
+}
+
+/* ---------- Ansicht ---------- */
+function show(){
+  const ph = S ? S.phase : 'setup';
+  ['setup','run','check','done'].forEach(id => $('#'+id).classList.toggle('hidden', id!==ph));
+  if (ph==='setup') renderSetup();
+  if (ph==='run') { keepAwake(true); tick(); }
+  if (ph==='check') renderCheck();
+  if (ph==='done') renderDone();
+  window.scrollTo(0,0);
+}
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden && S && S.phase==='run') { keepAwake(true); tick(); } });
+setInterval(()=>{ if (!S) return; if (S.phase==='run') tick(); else if (S.phase==='done') renderDone(); else if(S.phase==='setup') {} }, 1000);
+setInterval(()=>{ if(!S) renderSetup(); }, 30000);
+
+// Alten Stand wiederherstellen (z. B. nach Neuladen); Vortag verwerfen
+try { S = JSON.parse(localStorage.getItem(KEY)||'null'); } catch(e){ S=null; }
+if (S && (Date.now()-S.start > 14*3600e3)) { S=null; save(); }
+if (S) pick = S.pick;
+show();
+})();
+</script>
+</body>
+</html>
