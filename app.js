@@ -138,7 +138,7 @@ function Host(code, onMsg, onStatus) {
     });
     peer.on('disconnected', () => { onStatus('reconnect'); setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
     peer.on('error', (e) => {
-      if (e.type === 'unavailable-id' && tries < 12) { tries++; onStatus('wait'); try { peer.destroy(); } catch (x) {} setTimeout(start, 3000); }
+      if (e.type === 'unavailable-id') { tries++; onStatus('wait'); try { peer.destroy(); } catch (x) {} setTimeout(start, Math.min(15000, 3000 + tries * 1000)); }
       else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { onStatus('reconnect'); setTimeout(() => { try { peer.destroyed ? start() : peer.reconnect(); } catch (x) {} }, 3000); }
     });
   }
@@ -613,7 +613,7 @@ function bootStudent(code) {
 }
 function onHostMsg(m) {
   if (!m) return;
-  if (m.t === '_open' || m.t === 'who') { if (C.name) C.net.send({ t: 'hello', name: C.name }); else C.net.send({ t: 'peek' }); return; }
+  if (m.t === '_open' || m.t === 'who') { if (C.name) C.net.send({ t: 'hello', name: C.name }); else if (m.t === '_open') C.net.send({ t: 'peek' }); return; }
   if (m.t === 'info') { const ch = m.welt !== C.wid || (m.bg || null) !== C.bg; C.wid = m.welt; C.bg = m.bg || null; if (ch) { if (C.step === 'name') { const v = $('#nm') ? $('#nm').value : ''; C.name = v; sRender(); C.name = ''; } else if (C.lesson) sRender(); } return; }
   if (m.t === 'kicked') { LS.del('lw.me.' + C.code); C.step = 'kicked'; sRender(); return; }
   if (m.t !== 'state') return;
