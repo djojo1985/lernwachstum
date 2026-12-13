@@ -182,7 +182,8 @@ details.imp summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;
 
 /* ---------- SuS ---------- */
 #stud{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
-.shead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+.shead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+.shead .nethint{order:9;flex-basis:100%;font-weight:600;font-size:.9rem;background:var(--soft);color:var(--ink);border-radius:10px;padding:8px 10px}
 .shead .dot{width:10px;height:10px;border-radius:50%;background:var(--ok)}
 .shead .dot.off{background:var(--bad)}
 .myfig{position:relative;height:min(46vh,380px);border-radius:var(--rad);overflow:hidden;box-shadow:var(--sh);margin-bottom:16px}

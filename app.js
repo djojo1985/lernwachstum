@@ -147,7 +147,7 @@ function Host(code, onMsg, onStatus) {
 function Client(code, sid, onMsg, onStatus) {
   let bc = null, peer = null, conn = null, alive = true, timer = null;
   const api = { send(m) { m.sid = sid; if (bc) bc.postMessage({ to: 'host', from: sid, msg: m }); else if (conn && conn.open) try { conn.send(m); } catch (e) {} }, open: () => bc ? true : !!(conn && conn.open) };
-  if (LOCAL || !window.Peer) { bc = new BroadcastChannel('lw-' + code); bc.onmessage = (e) => { const d = e.data; if (d && d.to === sid) onMsg(d.msg); }; setTimeout(() => onStatus('ok'), 0); return api; }
+  if (LOCAL || !window.Peer) { bc = new BroadcastChannel('lw-' + code); bc.onmessage = (e) => { const d = e.data; if (d && d.to === sid) onMsg(d.msg); }; setTimeout(() => { onStatus('ok'); onMsg({ t: '_open' }); }, 0); return api; }
   function connect() {
     if (!alive) return; clearTimeout(timer);
     if (!peer || peer.destroyed) { peer = new window.Peer({ config: ICE, debug: 0 }); peer.on('open', dial); peer.on('error', (e) => { onStatus('off'); if (e.type === 'peer-unavailable' || e.type === 'network' || e.type === 'server-error') timer = setTimeout(retry, 3000); }); peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} }); }
@@ -303,7 +303,9 @@ function uniqueName(name, sid) {
 function onStudentMsg(sid, m) {
   if (!S) return; let st = S.students[sid]; const w = world(S.lesson.welt);
   if (m.t === '_off') { if (st) { st.on = false; refreshCell(sid); } return; }
+  if (m.t === 'peek') { peekers.add(sid); host.send(sid, info()); return; }
   if (m.t === 'hello') {
+    if (!st) host.send(sid, info());
     if (!st) { if (Object.keys(S.students).length >= 60) return; st = S.students[sid] = { sid, name: uniqueName(m.name, sid), goals: [], pred: 0, last: '', claims: {}, exit: null, fb: null, notice: '', joined: now(), on: true, bot: !!m.bot }; }
     else if (m.name && m.name !== st.name) st.name = uniqueName(m.name, sid);
     st.on = true; push(sid); saveSoon(); renderBoardPart(); return;
@@ -334,6 +336,8 @@ function afterGrowth(sid, before) {
   const st = S.students[sid], after = prog(st); const cell = $(`.cell[data-sid="${sid}"]`); const w = world(S.lesson.welt);
   if (after > before && cell) { setTimeout(() => { burst(cell, w, after >= 1); if (after >= 1) chime('full'); }, 60); }
 }
+let bgSmall = { id: null, url: null }; const peekers = new Set();
+function info() { const id = S.lesson.welt, big = LS.get('lw.bg.' + id, null); if (bgSmall.id !== id + (big ? big.length : 0)) { bgSmall = { id: id + (big ? big.length : 0), url: null }; if (big) { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 640 / img.width); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); bgSmall.url = c.toDataURL('image/jpeg', 0.7); new Set([...Object.keys(S.students), ...peekers]).forEach((x) => host.send(x, { t: 'info', welt: id, bg: bgSmall.url })); }; img.src = big; } } return { t: 'info', welt: id, bg: bgSmall.url }; }
 function pubLesson() { const l = S.lesson; return { titel: l.titel, klasse: l.klasse, stufe: l.stufe, welt: l.welt, maxZiele: l.maxZiele, ziele: l.ziele, strategien: strategies(l) }; }
 function push(sid) {
   const st = S.students[sid]; if (!st || st.bot) return;
@@ -389,7 +393,7 @@ function drawCell(st) {
   if (spotSid === st.sid) c.classList.add('spot');
 }
 function refreshCell(sid) { const st = S.students[sid]; if (st && view === 'board') drawCell(st); }
-function joinURL() { return location.origin + location.pathname + '?join=' + S.code + (LOCAL ? '&local=1' : ''); }
+function joinURL() { return location.origin + location.pathname + '?join=' + S.code + '&w=' + S.lesson.welt + (LOCAL ? '&local=1' : ''); }
 function renderQR() {
   const q = $('#qrcard'); if (!q) return; const big = S.phase === 'join' && !S.qrSmall; const hidden = S.phase === 'done' || !!S.qrHidden;
   q.className = big ? 'big' : 'small'; q.classList.toggle('hide', hidden);
@@ -601,14 +605,16 @@ let C = null; // Client-Zustand
 function bootStudent(code) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   const keep = LS.get('lw.me.' + code, null);
-  C = { code, sid: (keep && keep.sid) || uid(10), name: (keep && keep.name) || '', lesson: null, phase: null, me: null, conn: 'wait', step: keep && keep.name ? 'wait' : 'name', draft: { goals: [], pred: 0, last: '' }, ex: {}, strat: '', err: '' };
+  C = { code, sid: (keep && keep.sid) || uid(10), name: (keep && keep.name) || '', lesson: null, phase: null, me: null, conn: 'wait', step: keep && keep.name ? 'wait' : 'name', draft: { goals: [], pred: 0, last: '' }, ex: {}, strat: '', err: '', wid: new URLSearchParams(location.search).get('w'), bg: null, t0: now() };
   LS.set('lw.me.' + code, { sid: C.sid, name: C.name });
   C.net = Client(code, C.sid, onHostMsg, (s) => { C.conn = s; const d = $('.shead .dot'); if (d) { d.classList.toggle('off', s !== 'ok'); $('.shead .cs').textContent = s === 'ok' ? 'verbunden' : 'Verbindung wird gesucht …'; } $$('[data-needs-net]').forEach((b) => (b.disabled = s !== 'ok')); });
+  setInterval(() => { const h = $('.nethint'); if (h) h.classList.toggle('hide', C.conn === 'ok' || now() - C.t0 < 15000); }, 3000);
   sRender();
 }
 function onHostMsg(m) {
   if (!m) return;
-  if (m.t === '_open' || m.t === 'who') { if (C.name) C.net.send({ t: 'hello', name: C.name }); return; }
+  if (m.t === '_open' || m.t === 'who') { if (C.name) C.net.send({ t: 'hello', name: C.name }); else C.net.send({ t: 'peek' }); return; }
+  if (m.t === 'info') { const ch = m.welt !== C.wid || (m.bg || null) !== C.bg; C.wid = m.welt; C.bg = m.bg || null; if (ch) { if (C.step === 'name') { const v = $('#nm') ? $('#nm').value : ''; C.name = v; sRender(); C.name = ''; } else if (C.lesson) sRender(); } return; }
   if (m.t === 'kicked') { LS.del('lw.me.' + C.code); C.step = 'kicked'; sRender(); return; }
   if (m.t !== 'state') return;
   const prevP = C.me ? sProg() : -1, prevPhase = C.phase, first = !C.lesson;
@@ -627,8 +633,9 @@ function onHostMsg(m) {
 }
 function sGoals() { return (C.me ? C.me.goals : []).map((g) => C.lesson.ziele.find((z) => z.id === g)).filter(Boolean); }
 function sProg() { const gs = sGoals(); const tot = gs.reduce((n, z) => n + z.aufgaben.length, 0); if (!tot) return 0; let d = 0; gs.forEach((z) => z.aufgaben.forEach((_, i) => { const c = C.me.claims[z.id + ':' + i]; if (c && c.st === 'ok') d++; })); return d / tot; }
-function sHead() { const w = C.lesson ? world(C.lesson.welt) : null; return `<div class="shead"><span class="dot ${C.conn === 'ok' ? '' : 'off'}" aria-hidden="true"></span><span class="cs">${C.conn === 'ok' ? 'verbunden' : 'Verbindung wird gesucht …'}</span><span class="grow"></span>${C.name ? `<span>${esc(C.name)}</span>` : ''}${C.timer && C.phase !== 'done' ? `<span class="row" style="gap:4px">${I('clock')}<span id="stt"></span></span>` : ''}</div>`; }
-function myFigHTML(p) { const w = world(C.lesson.welt); const done = Math.round(p * 100); return `<div class="myfig"><div class="bgs" aria-hidden="true">${scene(w)}</div><div class="prog"><span>${done} %</span><span class="bar" aria-hidden="true"><i style="width:${done}%"></i></span></div><div class="fwrap" id="fw">${figSVG(w, C.sid, p, C.name, 'me')}</div></div>`; }
+function sHead() { const w = C.lesson ? world(C.lesson.welt) : null; return `<div class="shead"><span class="dot ${C.conn === 'ok' ? '' : 'off'}" aria-hidden="true"></span><span class="cs">${C.conn === 'ok' ? 'verbunden' : 'Verbindung wird gesucht …'}</span><span class="nethint${C.conn !== 'ok' && now() - C.t0 > 15000 ? '' : ' hide'}" role="status">Dauert es lange? Prüfe, ob WLAN an ist und du im Schul-WLAN bist (nicht mobile Daten).</span><span class="grow"></span>${C.name ? `<span>${esc(C.name)}</span>` : ''}${C.timer && C.phase !== 'done' ? `<span class="row" style="gap:4px">${I('clock')}<span id="stt"></span></span>` : ''}</div>`; }
+function sScene(w) { return C.bg && (!C.wid || C.wid === w.id) ? `<div class="bgimg" style="background-image:url('${C.bg.replace(/'/g, '')}')"></div>` : scene(w); }
+function myFigHTML(p) { const w = world(C.lesson.welt); const done = Math.round(p * 100); return `<div class="myfig"><div class="bgs" aria-hidden="true">${sScene(w)}</div><div class="prog"><span>${done} %</span><span class="bar" aria-hidden="true"><i style="width:${done}%"></i></span></div><div class="fwrap" id="fw">${figSVG(w, C.sid, p, C.name, 'me')}</div></div>`; }
 function updateMyFig(prevP, p) {
   const w = world(C.lesson.welt), fw = $('#fw'); if (!fw) return; fw.innerHTML = figSVG(w, C.sid, p, C.name, 'me'); markNew(fw, 'me', p);
   $('.myfig .prog span').textContent = Math.round(p * 100) + ' %'; $('.myfig .bar i').style.width = Math.round(p * 100) + '%';
@@ -639,8 +646,8 @@ function sRender() {
   const app = $('#app'); C.rendered = C.step;
   if (C.step === 'kicked') { app.innerHTML = `<main id="stud" class="screen"><h1>Du wurdest aus der Stunde entfernt.</h1><p>Frag deine Lehrkraft, wenn das ein Versehen war.</p></main>`; return; }
   if (C.step === 'name') {
-    const w = C.lesson ? world(C.lesson.welt) : WORLDS[0]; applyWorld(w); const r = rng(C.sid); const sug = [0, 1, 2].map(() => w.pool[Math.floor(r() * w.pool.length)] + ' ' + (10 + Math.floor(r() * 89)));
-    app.innerHTML = `<main id="stud" class="screen">${sHead()}<div class="myfig" style="height:min(30vh,240px)"><div class="bgs" aria-hidden="true">${scene(w)}</div><div class="fwrap">${figSVG(w, C.sid, 0, 'LW', 'pre')}</div></div>
+    const w = C.lesson ? world(C.lesson.welt) : C.wid && WORLDS.some((x) => x.id === C.wid) ? world(C.wid) : WORLDS[0]; applyWorld(w); const r = rng(C.sid); const sug = []; for (let i = 0; sug.length < 3 && i < 40; i++) { const x = w.pool[Math.floor(r() * w.pool.length)]; if (!sug.some((y) => y.startsWith(x + ' '))) sug.push(x + ' ' + (10 + Math.floor(r() * 89))); }
+    app.innerHTML = `<main id="stud" class="screen">${sHead()}<div class="myfig" style="height:min(30vh,240px)"><div class="bgs" aria-hidden="true">${sScene(w)}</div><div class="fwrap">${figSVG(w, C.sid, 0, 'LW', 'pre')}</div></div>
       <h1>Wähle deinen Namen</h1><p>Nimm einen Fantasienamen, <b>nicht deinen echten Namen</b>.</p>
       <div class="row">${sug.map((s) => `<button class="chip" data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <label class="f" for="nm">Oder selbst ausdenken</label><input type="text" id="nm" maxlength="18" autocomplete="off" autocapitalize="words" value="${esc(C.name)}">
