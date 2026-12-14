@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geheimauftrag 0/1 – Agenten-Terminal</title>
+<style>
+:root{--bg:#050b07;--scr:#07160d;--g:#39ff8a;--g2:#1f9e55;--dim:#0e3a22;--red:#ff5d5d;--amb:#ffc84a;--txt:#c8ffd9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 30%,#10241a,#030604 75%);color:var(--txt);font-family:"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
+body{padding:14px;display:flex;justify-content:center}
+.crt{position:relative;width:100%;max-width:880px;background:var(--scr);border:3px solid #1b2a20;border-radius:22px;padding:18px 18px 22px;box-shadow:0 0 0 10px #151a16,0 0 0 13px #2a322c,0 25px 60px #000,inset 0 0 80px #000c,inset 0 0 18px #39ff8a22}
+.crt:after{content:"";position:absolute;inset:0;border-radius:20px;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#0004 2px 4px);mix-blend-mode:multiply}
+h1{margin:0 0 4px;font-size:clamp(20px,4vw,30px);color:var(--g);text-shadow:0 0 8px #39ff8a99;letter-spacing:.04em}
+.sub{color:var(--g2);font-size:14px;margin-bottom:12px}
+.blink{animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.ranks{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.badge{border:1px solid var(--dim);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--g2)}
+.badge.got{border-color:var(--amb);color:var(--amb);box-shadow:0 0 10px #ffc84a55}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+button{font:inherit;cursor:pointer}
+.lv{text-align:left;background:#0a1f12;color:var(--txt);border:1.5px solid var(--g2);border-radius:12px;padding:14px;min-height:88px;box-shadow:0 4px 0 #04120a,inset 0 0 20px #39ff8a11;transition:transform .1s}
+.lv:active{transform:translateY(3px);box-shadow:0 1px 0 #04120a}
+.lv b{color:var(--g);font-size:17px;display:block;margin-bottom:4px}
+.lv .st{float:right;color:var(--amb)}
+.lv.locked{opacity:.45}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.btn{background:var(--g);color:#032010;border:none;border-radius:10px;padding:12px 18px;font-weight:700;font-size:16px;box-shadow:0 4px 0 #0f7a3e;min-height:48px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0f7a3e}
+.btn.sec{background:#0a1f12;color:var(--g);border:1.5px solid var(--g2);box-shadow:0 4px 0 #04120a}
+.task{font-size:17px;line-height:1.45;margin:6px 0 12px;color:var(--txt)}
+.task em{color:var(--amb);font-style:normal}
+.play{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.g{display:grid;gap:3px;background:#03110a;padding:6px;border-radius:8px;border:1px solid var(--dim);touch-action:manipulation}
+.c{width:var(--s);height:var(--s);border-radius:3px;background:#0d2a19;border:1px solid #1c4a2e;user-select:none}
+.c.on{background:var(--g);box-shadow:0 0 8px #39ff8a99;border-color:var(--g)}
+.c.bad{outline:2px solid var(--red);outline-offset:-2px}
+.codes{display:grid;gap:3px;padding:6px}
+.code{height:var(--s);display:flex;align-items:center;gap:2px;font-size:calc(var(--s)*.55);letter-spacing:.06em;color:var(--g)}
+.code.wrong{color:var(--red)}
+.code.ok{color:var(--amb)}
+.dig{width:calc(var(--s)*.82);height:var(--s);border-radius:4px;border:1px solid var(--g2);background:#0a1f12;color:var(--g);font-size:calc(var(--s)*.55);font-weight:700;padding:0}
+.dig.empty{color:#2a5a3d}
+.msg{min-height:30px;margin-top:12px;font-size:17px;text-align:center}
+.msg.ok{color:var(--amb);text-shadow:0 0 8px #ffc84a88}.msg.no{color:var(--red)}
+.opts{display:grid;gap:8px;margin-top:8px}
+.opt{background:#0a1f12;color:var(--txt);border:1.5px solid var(--g2);border-radius:10px;padding:12px;font-size:18px;min-height:48px}
+.opt.right{border-color:var(--amb);color:var(--amb)}.opt.wrong{border-color:var(--red);color:var(--red)}
+input.rx{font:inherit;font-size:18px;width:9.5ch;background:#0a1f12;color:var(--g);border:1px solid var(--g2);border-radius:6px;padding:4px 6px;letter-spacing:.08em}
+.prog{color:var(--g2);font-size:14px}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);background:#0a1f12;border:2px solid var(--amb);color:var(--amb);padding:22px 30px;border-radius:16px;font-size:22px;text-align:center;opacity:0;pointer-events:none;transition:.3s;box-shadow:0 0 40px #ffc84a55;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+</style>
+</head>
+<body>
+<div class="crt">
+  <div id="home">
+    <h1>&gt; GEHEIMAUFTRAG 0/1<span class="blink">_</span></h1>
+    <div class="sub">Agenten-Terminal · Code-Regel: 1 = Pixel AN · 0 = Pixel AUS</div>
+    <div class="ranks" id="ranks"></div>
+    <div class="levels" id="levels"></div>
+    <p class="prog" style="margin-top:14px">Tipp: Spielt Level 5 zu zweit – einer funkt, einer empfängt.</p>
+  </div>
+  <div id="game" class="hidden">
+    <div class="bar"><button class="btn sec" onclick="home()">◀ Zentrale</button><b id="gt" style="color:var(--g);font-size:18px"></b><span class="prog" id="gp"></span></div>
+    <div class="task" id="task"></div>
+    <div class="play" id="play"></div>
+    <div class="msg" id="msg"></div>
+    <div style="text-align:center;margin-top:8px"><button class="btn" id="act">Prüfen</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const L=[
+ {n:'Level 1 · Rekrut',d:'Male kleine Bilder nach Code aus (5×5).',t:'dec',p:[
+  ['00100','01110','11111','01110','00100'],
+  ['10001','01010','00100','01010','10001'],
+  ['01010','11111','11111','01110','00100']]},
+ {n:'Level 2 · Agent',d:'Entschlüssle große Bilder (8×8).',t:'dec',p:[
+  ['00111100','01000010','10100101','10000001','10100101','10011001','01000010','00111100'],
+  ['00011000','00111100','01111110','00011000','00011000','00011000','00011000','00011000'],
+  ['00011000','00011000','00111100','01111110','11111111','00011000','00100100','01000010']]},
+ {n:'Level 3 · Spezialagent',d:'Verschlüssle: Schreibe den Code zum Bild.',t:'enc',p:[
+  ['00000','01010','00000','10001','01110'],
+  ['01100110','11111111','11111111','01111110','00111100','00011000'],
+  ['11111111','10000001','10111101','10100101','10100101','10111101','10000001','11111111']]},
+ {n:'Level 4 · Profi',d:'Lauflänge: Mach den Code kürzer.',t:'rle',p:[
+  '00111100','11110000','01111110','10000001','11111111','00100100']},
+ {n:'Level 5 · Funkzentrale',d:'Male ein eigenes Pixel-Bild. Dein Partner empfängt den Code.',t:'free'}
+];
+const RK=[['Rekrut',0],['Agent',1],['Spezialagent',2],['Profi',3]];
+let S=JSON.parse(localStorage.getItem('g01')||'{}');
+const save=()=>localStorage.setItem('g01',JSON.stringify(S));
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.innerHTML=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}
+function home(){
+  $('game').classList.add('hidden');$('home').classList.remove('hidden');
+  $('ranks').innerHTML=RK.map(([n,i])=>`<span class="badge ${S['d'+i]?'got':''}">${S['d'+i]?'★':'☆'} ${n}</span>`).join('');
+  $('levels').innerHTML=L.map((l,i)=>{const lock=i>0&&i<4&&!S['d'+(i-1)];
+    return `<button class="lv ${lock?'locked':''}" onclick="${lock?"toast('Erst Level "+i+" schaffen!')":'start('+i+')'}"><span class="st">${S['d'+i]?'★':''}</span><b>${l.n}</b>${l.d}</button>`}).join('');
+}
+let cur,idx,state;
+function size(cols){const w=Math.min(innerWidth,880)-70;return Math.max(30,Math.min(52,Math.floor(w/(cols*2+1.5))))}
+function start(i){cur=i;idx=0;$('home').classList.add('hidden');$('game').classList.remove('hidden');$('gt').textContent=L[i].n;run()}
+function run(){
+  const l=L[cur];$('msg').textContent='';$('msg').className='msg';
+  $('gp').textContent=l.p?`Bild ${Math.min(idx+1,l.p.length)} / ${l.p.length}`:'';
+  ({dec,enc,rle,free})[l.t]();
+}
+function gridHTML(rows,cls,click){
+  const w=rows[0].length;
+  return `<div class="g" style="grid-template-columns:repeat(${w},var(--s))">`+rows.map((r,y)=>[...r].map((c,x)=>`<div class="c ${cls(c,x,y)}" data-x="${x}" data-y="${y}" ${click?`onclick="tog(this)"`:''}></div>`).join('')).join('')+'</div>';
+}
+function tog(el){el.classList.toggle('on');el.classList.remove('bad');if(navigator.vibrate)navigator.vibrate(8)}
+function readGrid(){const g=document.querySelector('#play .g');const w=+getComputedStyle(g).gridTemplateColumns.split(' ').length;const cs=[...g.children];const rows=[];for(let i=0;i<cs.length;i+=w)rows.push(cs.slice(i,i+w).map(c=>c.classList.contains('on')?'1':'0').join(''));return rows}
+function done(){S['d'+cur]=1;save();toast(`★ ${L[cur].n.split('· ')[1]} geschafft!<br><small>Neuer Rang freigeschaltet</small>`);setTimeout(home,1900)}
+function next(){idx++;if(idx>=L[cur].p.length)done();else run()}
+// Entschlüsseln
+function dec(){
+  const p=L[cur].p[idx];const s=size(p[0].length);$('play').style.setProperty('--s',s+'px');
+  $('task').innerHTML='Tippe die Kästchen an, bei denen eine <em>1</em> steht. Dann „Prüfen“.';
+  $('play').innerHTML=`<div class="codes">${p.map(r=>`<div class="code">${[...r].join(' ')}</div>`).join('')}</div>`+gridHTML(p,()=>'',true);
+  $('act').textContent='Prüfen';$('act').onclick=()=>{
+    const g=readGrid();let bad=0;document.querySelectorAll('#play .c').forEach(c=>{const ok=p[c.dataset.y][c.dataset.x]==(c.classList.contains('on')?'1':'0');c.classList.toggle('bad',!ok);if(!ok)bad++});
+    const codes=document.querySelectorAll('#play .code');p.forEach((r,y)=>codes[y].className='code '+(g[y]==r?'ok':'wrong'));
+    if(!bad){$('msg').className='msg ok';$('msg').textContent='✓ Entschlüsselt! Weiter geht’s …';setTimeout(next,1300)}
+    else{$('msg').className='msg no';$('msg').textContent=`✗ ${bad} Pixel stimmen nicht. Rote Zeilen nochmal Ziffer für Ziffer prüfen.`}
+  };
+}
+// Verschlüsseln
+function enc(){
+  const p=L[cur].p[idx];const s=size(p[0].length);$('play').style.setProperty('--s',s+'px');
+  $('task').innerHTML='Schau dir das Bild an. Tippe die Kästchen rechts an: <em>0 → 1 → 0</em>. Schwarz/grün = 1.';
+  $('play').innerHTML=gridHTML(p,c=>c=='1'?'on':'',false)+`<div class="codes">${p.map((r,y)=>`<div class="code" data-y="${y}">${[...r].map(()=>`<button class="dig empty" onclick="dg(this)">0</button>`).join('')}</div>`).join('')}</div>`;
+  $('act').textContent='Prüfen';$('act').onclick=()=>{
+    const rows=[...document.querySelectorAll('#play .codes .code')];let bad=0;
+    rows.forEach((r,y)=>{const v=[...r.children].map(b=>b.textContent).join('');const ok=v==p[y];r.className='code '+(ok?'ok':'wrong');if(!ok)bad++});
+    if(!bad){$('msg').className='msg ok';$('msg').textContent='✓ Code ist richtig!';setTimeout(next,1300)}
+    else{$('msg').className='msg no';$('msg').textContent=`✗ ${bad} Zeile(n) falsch – rot markiert.`}
+  };
+}
+function dg(b){b.textContent=b.textContent=='0'?'1':'0';b.classList.toggle('empty',b.textContent=='0');b.parentNode.className='code'}
+// Lauflänge
+function rle(){
+  const r=L[cur].p[idx];const s=size(r.length);$('play').style.setProperty('--s',s+'px');
+  const enc=x=>x.match(/0+|1+/g).map(g=>g.length+(g[0]=='1'?'s':'w')).join(' ');
+  const right=enc(r);const fakes=new Set();
+  const flip=x=>[...x].map(c=>c=='1'?'0':'1').join('');fakes.add(enc(flip(r)));
+  const sh=r.slice(1)+r[0];if(enc(sh)!=right)fakes.add(enc(sh));
+  const sh2=r[r.length-1]+r.slice(0,-1);if(enc(sh2)!=right)fakes.add(enc(sh2));
+  const opts=[right,...[...fakes].filter(f=>f!=right).slice(0,2)].sort(()=>Math.random()-.5);
+  $('task').innerHTML='Profis zählen gleiche Pixel: <em>00011000 → 3w 2s 3w</em> (w = weiß/aus, s = schwarz/an).<br>Welcher Kurz-Code passt zu dieser Zeile?';
+  $('play').innerHTML=`<div>${gridHTML([r],c=>c=='1'?'on':'',false)}<div class="code" style="justify-content:center;margin-top:6px">${[...r].join(' ')}</div><div class="opts">${opts.map(o=>`<button class="opt" onclick="pick(this,'${o}','${right}')">${o}</button>`).join('')}</div></div>`;
+  $('act').textContent='Überspringen';$('act').onclick=()=>{toast('Richtig wäre: '+right);setTimeout(next,1200)};
+}
+function pick(b,o,r){if(o==r){b.classList.add('right');$('msg').className='msg ok';$('msg').textContent='✓ Genau! Kürzer gespeichert.';setTimeout(next,1100)}else{b.classList.add('wrong');$('msg').className='msg no';$('msg').textContent='✗ Zähl nochmal: Wie viele gleiche Pixel stehen nebeneinander?'}}
+// Funkzentrale
+let mode='send';
+function free(){
+  $('gp').textContent='';const s=size(8);$('play').style.setProperty('--s',s+'px');
+  if(mode=='send'){
+    $('task').innerHTML='<b>Senden:</b> Male dein eigenes Bild (z. B. ein Pixel-Gesicht). Der Code erscheint daneben. Diktiere ihn deinem Partner!';
+    const blank=Array(8).fill('00000000');
+    $('play').innerHTML=gridHTML(blank,()=>'',true)+`<div class="codes" id="live">${blank.map(r=>`<div class="code">${r}</div>`).join('')}</div>`;
+    document.querySelectorAll('#play .c').forEach(c=>c.addEventListener('click',()=>{const g=readGrid();$('live').innerHTML=g.map(r=>`<div class="code">${r}</div>`).join('')}));
+    $('act').textContent='Wechseln zu: Empfangen';$('act').onclick=()=>{mode='recv';free()};
+  } else {
+    $('task').innerHTML='<b>Empfangen:</b> Tippe den Code deines Partners ein (8 Ziffern pro Zeile, nur 0 und 1). Dann „Bild zeigen“.';
+    $('play').innerHTML=`<div class="codes">${Array(8).fill(0).map((_,i)=>`<div class="code">${i+1} <input class="rx" inputmode="numeric" maxlength="8" pattern="[01]*"></div>`).join('')}</div><div id="out"></div>`;
+    $('act').textContent='Bild zeigen';$('act').onclick=()=>{
+      const rows=[...document.querySelectorAll('.rx')].map(i=>(i.value.replace(/[^01]/g,'')+'00000000').slice(0,8));
+      $('out').innerHTML=gridHTML(rows,c=>c=='1'?'on':'',false);
+      $('msg').className='msg ok';$('msg').innerHTML='Vergleicht: Sieht euer Bild gleich aus? <button class="btn sec" onclick="mode=\'send\';free()">Wieder senden</button>';
+    };
+  }
+}
+home();
+</script>
+</body>
+</html>
