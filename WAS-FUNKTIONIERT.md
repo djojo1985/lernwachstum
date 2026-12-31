@@ -10,3 +10,5 @@ Nur anhängen, nie löschen. Je Zeile: Datum, was funktioniert oder schiefging, 
 - 31.12.2026: Schriften lokal einzubinden klappt über die npm-Pakete von `@fontsource` ohne Build. Neben `latin` auch `latin-ext` mitnehmen, sonst fallen Zeichen wie ş, ğ oder ł in Pseudonymen auf eine andere Schrift zurück.
 - 31.12.2026: Das `id="wfont"` am Schriften-Link in `index.html` bleibt vorerst stehen, weil eine noch zwischengespeicherte alte `app.js` darauf zugreift und sonst abstürzt.
 - 31.12.2026: Aussagen zum Datenschutz immer am Code prüfen (`ICE`, `LS.set`, externe Adressen), weil das README sonst unbemerkt von der App abweicht.
+- 31.12.2026: Nach der letzten Nachricht an die SuS-Geräte erst nach kurzer Pause trennen (`stopHost`), weil ein sofortiges Trennen Nachrichten verschlucken kann.
+- 31.12.2026: Echtes WebRTC lässt sich ohne Internet testen: npm-Paket `peer` als lokaler Vermittlungsserver und `window.Peer` im Test darauf umlenken. Der Testmodus `?local=1` prüft diesen Weg nicht.
