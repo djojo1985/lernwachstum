@@ -36,7 +36,10 @@ Jedes Kind bekommt eine eigene Variante (Pflanzenart, Wappen, Raketenform, Bauwe
 
 - Keine Klarnamen, nur Pseudonyme.
 - Die SuS-Geräte verbinden sich per WebRTC direkt mit dem Lehrer-iPad. Für den Verbindungsaufbau wird der öffentliche PeerJS-Vermittlungsserver genutzt (er sieht nur Verbindungsdaten, keine Inhalte).
-- Alle Eingaben liegen ausschließlich im Browser des Lehrer-iPads (localStorage) und werden mit „Stunde beenden und alle Daten löschen“ entfernt.
+- Damit sich die Geräte finden, fragen Lehrer-iPad und SuS-Geräte außerdem STUN-Server von Google (`stun.l.google.com`, `stun1.l.google.com`) nach ihrer öffentlichen Internetadresse. Google sieht dabei die IP-Adresse, aber keine Pseudonyme und keine Eingaben.
+- Schriften und Bilder liegen in der App selbst und werden nicht von fremden Servern geladen.
+- Alle Eingaben liegen im Browser des Lehrer-iPads (localStorage) und werden mit „Stunde beenden und alle Daten löschen“ entfernt.
+- Auf dem SuS-Gerät bleiben nur das Pseudonym und eine Zufallskennung gespeichert, damit es sich nach einer Unterbrechung wieder verbindet. „Stunde beenden“ löscht sie dort nicht; sie verschwinden mit den Websitedaten des Browsers.
 
 ## Hinweise
 

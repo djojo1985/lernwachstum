@@ -6,6 +6,7 @@ Du entwickelst und pflegst hier eine Web-App für Stundenziele, sichtbares Wachs
 ## Aufbau
 - `index.html`, `app.js`, `worlds.js`: die Haupt-App. `worlds.js` enthält die Bildwelten, `bg/` ihre Hintergründe (groß und `-s` für Handys).
 - `hausaufgaben/`, `pixel/`: eigenständige Tools, je eine `index.html`, die ohne die Haupt-App läuft.
+- `fonts/`: lokal eingebundene Schriften der Bildwelten mit `fonts.css` und Lizenzen. Neue Schriften kommen hier hinein, nie von einem fremden Server.
 - `lib/`: fremde Bibliotheken (PeerJS, QR-Code).
 - Kein Build-Schritt, kein `package.json`, keine automatischen Tests. Was auf `main` liegt, gilt als live: https://djojo1985.github.io/lernwachstum/
 
