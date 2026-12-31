@@ -1,0 +1,9 @@
+# Was funktioniert
+
+Nur anhängen, nie löschen. Je Zeile: Datum, was funktioniert oder schiefging, warum.
+
+- 31.12.2026: Testen ohne Netzwerk klappt mit `?local=1`, weil Lehrer- und SuS-Tab dann über den Browser (BroadcastChannel) statt über PeerJS reden. Beide Tabs müssen im selben Browser und über dieselbe Adresse laufen.
+- 31.12.2026: `?lehrer` erzwingt die Lehreransicht. Ohne den Zusatz zeigt ein schmales Display das Beitrittsformular, solange dort keine Stunde gespeichert ist.
+- 31.12.2026: Laut Commit vom 13.12.2026 gab es ein Nachrichten-Pingpong mit einer älteren Version. Lehre: Geräte haben die Seite oft noch alt geöffnet, neue Nachrichten müssen damit zurechtkommen.
+- 31.12.2026: Laut Commit vom 13.12.2026 darf das Lehrer-Board den Verbindungsaufbau nie aufgeben, weil sonst die ganze Klasse ohne Verbindung bleibt.
+- 31.12.2026: Tools als eigener Unterordner mit einer einzigen `index.html` haben sich bewährt, weil sie die Haupt-App nicht gefährden.
