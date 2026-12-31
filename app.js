@@ -61,7 +61,6 @@ const AMB = {
 const scene = (w, small) => { const k = uid(4); const svg = w.scene.replace(/id="(\w+)"/g, 'id="$1' + k + '"').replace(/url\(#(\w+)\)/g, 'url(#$1' + k + ')'); return svg + `<div class="bgimg" style="background-image:url('bg/${w.id}${small ? '-s' : ''}.jpg')"></div>` + (!small && AMB[w.id] ? AMB[w.id]() : ''); };
 const world = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
 function lum(hex) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
-let curFont = '';
 function applyWorld(w) {
   const r = document.documentElement.style, c = w.c;
   r.setProperty('--bg', c.bg); r.setProperty('--ink', c.ink); r.setProperty('--card', c.card); r.setProperty('--acc', c.acc); r.setProperty('--acc2', c.acc2); r.setProperty('--soft', c.soft); r.setProperty('--deep', c.deep);
@@ -69,7 +68,6 @@ function applyWorld(w) {
   r.setProperty('--fd', `'${w.font.d}', system-ui, sans-serif`); r.setProperty('--fb', `'${w.font.b}', system-ui, sans-serif`);
   document.documentElement.style.colorScheme = w.dark ? 'dark' : 'light';
   $('meta[name=theme-color]').content = c.acc;
-  if (curFont !== w.font.q) { curFont = w.font.q; $('#wfont').href = `https://fonts.googleapis.com/css2?family=${w.font.q}&display=swap`; }
 }
 function initials(name) { const p = String(name || '').trim().split(/\s+/); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : (p[0] || '?')[1] || '')).toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, '') || 'X'; }
 /* Figur als SVG; prev = vorheriger Stand, damit nur Neues animiert wird */

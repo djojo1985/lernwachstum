@@ -7,3 +7,5 @@ Nur anhängen, nie löschen. Je Zeile: Datum, was funktioniert oder schiefging, 
 - 31.12.2026: Laut Commit vom 13.12.2026 gab es ein Nachrichten-Pingpong mit einer älteren Version. Lehre: Geräte haben die Seite oft noch alt geöffnet, neue Nachrichten müssen damit zurechtkommen.
 - 31.12.2026: Laut Commit vom 13.12.2026 darf das Lehrer-Board den Verbindungsaufbau nie aufgeben, weil sonst die ganze Klasse ohne Verbindung bleibt.
 - 31.12.2026: Tools als eigener Unterordner mit einer einzigen `index.html` haben sich bewährt, weil sie die Haupt-App nicht gefährden.
+- 31.12.2026: Schriften lokal einzubinden klappt über die npm-Pakete von `@fontsource` ohne Build. Neben `latin` auch `latin-ext` mitnehmen, sonst fallen Zeichen wie ş, ğ oder ł in Pseudonymen auf eine andere Schrift zurück.
+- 31.12.2026: Das `id="wfont"` am Schriften-Link in `index.html` bleibt vorerst stehen, weil eine noch zwischengespeicherte alte `app.js` darauf zugreift und sonst abstürzt.
