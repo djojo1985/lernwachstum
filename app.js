@@ -144,7 +144,7 @@ function Host(code, onMsg, onStatus) {
 }
 function Client(code, sid, onMsg, onStatus) {
   let bc = null, peer = null, conn = null, alive = true, timer = null;
-  const api = { send(m) { m.sid = sid; if (bc) bc.postMessage({ to: 'host', from: sid, msg: m }); else if (conn && conn.open) try { conn.send(m); } catch (e) {} }, open: () => bc ? true : !!(conn && conn.open) };
+  const api = { send(m) { m.sid = sid; if (bc) bc.postMessage({ to: 'host', from: sid, msg: m }); else if (conn && conn.open) try { conn.send(m); } catch (e) {} }, open: () => bc ? true : !!(conn && conn.open), stop() { alive = false; clearTimeout(timer); try { bc && bc.close(); peer && peer.destroy(); } catch (e) {} } };
   if (LOCAL || !window.Peer) { bc = new BroadcastChannel('lw-' + code); bc.onmessage = (e) => { const d = e.data; if (d && d.to === sid) onMsg(d.msg); }; setTimeout(() => { onStatus('ok'); onMsg({ t: '_open' }); }, 0); return api; }
   function connect() {
     if (!alive) return; clearTimeout(timer);
@@ -279,7 +279,7 @@ function startLesson() {
   const bad = L.ziele.filter((z) => !z.ziel || !z.aufgaben.length);
   if (bad.length) { toast('Jedes Ziel braucht einen Text und mindestens eine Aufgabe'); return; }
   if (S && !confirmInline('Die laufende Stunde wird beendet. Ihre Daten sind dann gelöscht.')) return;
-  if (host) host.stop();
+  stopHost();
   S = { code: newCode(), lesson: JSON.parse(JSON.stringify(L)), phase: 'join', mode: 'self', names: false, students: {}, log: [], timer: { dur: 600, left: 600, run: false, end: 0 }, started: now() };
   saveSess(); startHost(); view = 'board'; render(); banner(world(L.welt).w.place);
 }
@@ -288,7 +288,13 @@ function confirmInline(msg) { if (pendingConfirm === msg) { pendingConfirm = nul
 
 /* ---------- Sitzung: Nachrichten ---------- */
 function startHost() {
-  host = Host(S.code, onStudentMsg, (st) => { netState = st; const el = $('#net'); if (el) el.innerHTML = netLabel(); });
+  const h = host = Host(S.code, (sid, m) => { if (host === h) onStudentMsg(sid, m); }, (st) => { if (host !== h) return; netState = st; const el = $('#net'); if (el) el.innerHTML = netLabel(); });
+}
+/* Verbundene Geräte löschen ihr Pseudonym. Erst danach trennen, sonst geht die Nachricht verloren. */
+function stopHost() {
+  if (!host) return; const h = host; host = null;
+  new Set([...Object.keys(S ? S.students : {}), ...peekers]).forEach((sid) => h.send(sid, { t: 'over' }));
+  peekers.clear(); setTimeout(() => h.stop(), 1500);
 }
 const netLabel = () => ({ ok: `${I('wifi')}<span>Verbunden</span>`, wait: `${I('wifi')}<span>Verbindung startet …</span>`, reconnect: `${I('wifi')}<span>Verbindung wird erneuert …</span>` }[netState] || '');
 const totalTasks = (st) => st.goals.reduce((n, g) => n + ((S.lesson.ziele.find((z) => z.id === g) || { aufgaben: [] }).aufgaben.length), 0);
@@ -519,7 +525,7 @@ function renderSheet() {
       <p class="hint" style="margin-top:16px">Die Demo-Klasse zeigt, wie die Welt mit 18 Figuren wächst. Entferne sie vor der echten Stunde.</p>`;
   }
 }
-function endSession() { if (!confirmInline('Alle Daten dieser Stunde werden gelöscht.')) return; stopDemo(); if (host) host.stop(); host = null; S = null; LS.del('lw.sess'); closeSheet(); view = 'setup'; render(); toast('Stunde beendet, Daten gelöscht'); }
+function endSession() { if (!confirmInline('Alle Daten dieser Stunde werden gelöscht.')) return; stopDemo(); stopHost(); S = null; LS.del('lw.sess'); closeSheet(); view = 'setup'; render(); toast('Stunde beendet, Daten gelöscht'); }
 
 /* ---------- Demo-Klasse ---------- */
 function startDemo() {
@@ -600,11 +606,17 @@ function summary() {
    SUS
    ===================================================================== */
 let C = null; // Client-Zustand
+const saveMe = () => LS.set('lw.me.' + C.code, { sid: C.sid, name: C.name, t: now() });
+/* Pseudonyme früherer Stunden entfernen (älter als 12 Stunden oder aus Versionen ohne Zeitstempel). */
+function cleanMe(code) {
+  try { Object.keys(localStorage).filter((k) => k.startsWith('lw.me.') && k !== 'lw.me.' + code).forEach((k) => { const v = LS.get(k, null); if (!v || !(now() - v.t < 432e5)) LS.del(k); }); } catch (e) {}
+}
 function bootStudent(code) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  cleanMe(code);
   const keep = LS.get('lw.me.' + code, null);
   C = { code, sid: (keep && keep.sid) || uid(10), name: (keep && keep.name) || '', lesson: null, phase: null, me: null, conn: 'wait', step: keep && keep.name ? 'wait' : 'name', draft: { goals: [], pred: 0, last: '' }, ex: {}, strat: '', err: '', wid: new URLSearchParams(location.search).get('w'), bg: null, t0: now() };
-  LS.set('lw.me.' + code, { sid: C.sid, name: C.name });
+  saveMe();
   C.net = Client(code, C.sid, onHostMsg, (s) => { C.conn = s; const d = $('.shead .dot'); if (d) { d.classList.toggle('off', s !== 'ok'); $('.shead .cs').textContent = s === 'ok' ? 'verbunden' : 'Verbindung wird gesucht …'; } $$('[data-needs-net]').forEach((b) => (b.disabled = s !== 'ok')); });
   setInterval(() => { const h = $('.nethint'); if (h) h.classList.toggle('hide', C.conn === 'ok' || now() - C.t0 < 15000); }, 3000);
   sRender();
@@ -614,10 +626,11 @@ function onHostMsg(m) {
   if (m.t === '_open' || m.t === 'who') { if (C.name) C.net.send({ t: 'hello', name: C.name }); else if (m.t === '_open') C.net.send({ t: 'peek' }); return; }
   if (m.t === 'info') { const ch = m.welt !== C.wid || (m.bg || null) !== C.bg; C.wid = m.welt; C.bg = m.bg || null; if (ch) { if (C.step === 'name') { const v = $('#nm') ? $('#nm').value : ''; C.name = v; sRender(); C.name = ''; } else if (C.lesson) sRender(); } return; }
   if (m.t === 'kicked') { LS.del('lw.me.' + C.code); C.step = 'kicked'; sRender(); return; }
+  if (m.t === 'over') { LS.del('lw.me.' + C.code); C.net.stop(); C.step = 'over'; C.name = ''; history.replaceState(null, '', '?sus' + (LOCAL ? '&local=1' : '')); sRender(); return; }
   if (m.t !== 'state') return;
   const prevP = C.me ? sProg() : -1, prevPhase = C.phase, first = !C.lesson;
   C.lesson = m.lesson; C.phase = m.phase; C.mode = m.mode; C.timer = { left: m.timer.left, run: m.timer.run, at: now() }; C.me = m.me;
-  if (C.me.name !== C.name) { C.name = C.me.name; LS.set('lw.me.' + C.code, { sid: C.sid, name: C.name }); }
+  if (C.me.name !== C.name) { C.name = C.me.name; saveMe(); }
   if (first) applyWorld(world(C.lesson.welt));
   if (!C.me.goals.length) { if (C.step !== 'goal') C.step = 'goal'; }
   else if (C.me.exit) C.step = 'done';
@@ -643,6 +656,7 @@ function sHeadUpd() { const h = $('#stud .shead'); if (h) h.outerHTML = sHead();
 function sRender() {
   const app = $('#app'); C.rendered = C.step;
   if (C.step === 'kicked') { app.innerHTML = `<main id="stud" class="screen"><h1>Du wurdest aus der Stunde entfernt.</h1><p>Frag deine Lehrkraft, wenn das ein Versehen war.</p></main>`; return; }
+  if (C.step === 'over') { app.innerHTML = `<main id="stud" class="screen"><h1>Die Stunde ist beendet.</h1><p>Dein Fantasiename wurde von diesem Gerät gelöscht. Du kannst die Seite jetzt schließen.</p></main>`; return; }
   if (C.step === 'name') {
     const w = C.lesson ? world(C.lesson.welt) : C.wid && WORLDS.some((x) => x.id === C.wid) ? world(C.wid) : WORLDS[0]; applyWorld(w); const r = rng(C.sid); const sug = []; for (let i = 0; sug.length < 3 && i < 40; i++) { const x = w.pool[Math.floor(r() * w.pool.length)]; if (!sug.some((y) => y.startsWith(x + ' '))) sug.push(x + ' ' + (10 + Math.floor(r() * 89))); }
     app.innerHTML = `<main id="stud" class="screen">${sHead()}<div class="myfig" style="height:min(30vh,240px)"><div class="bgs" aria-hidden="true">${sScene(w)}</div><div class="fwrap">${figSVG(w, C.sid, 0, 'LW', 'pre')}</div></div>
@@ -652,7 +666,7 @@ function sRender() {
       <p class="err" id="nerr" role="alert"></p>
       <button class="btn big" data-act="join" data-needs-net ${C.conn === 'ok' ? '' : 'disabled'} style="width:100%;margin-top:8px">${esc(C.lesson ? w.w.join : 'Beitreten')}</button>
       <p class="hint" style="margin-top:12px">Code ${esc(C.code)}</p></main>`;
-    app.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.sug) { $('#nm').value = b.dataset.sug; } if (b.dataset.act === 'join') { const v = $('#nm').value.trim(); if (v.length < 2) { $('#nerr').textContent = 'Bitte mindestens 2 Zeichen.'; return; } C.name = v; LS.set('lw.me.' + C.code, { sid: C.sid, name: v }); C.step = 'wait'; C.net.send({ t: 'hello', name: v }); sRender(); } };
+    app.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.sug) { $('#nm').value = b.dataset.sug; } if (b.dataset.act === 'join') { const v = $('#nm').value.trim(); if (v.length < 2) { $('#nerr').textContent = 'Bitte mindestens 2 Zeichen.'; return; } C.name = v; saveMe(); C.step = 'wait'; C.net.send({ t: 'hello', name: v }); sRender(); } };
     return;
   }
   if (!C.lesson) { app.innerHTML = `<main id="stud" class="screen">${sHead()}<h1>Einen Moment …</h1><p>Du wirst mit der Stunde verbunden. Wenn das länger dauert: Ist das Lehrer-iPad mit der Stunde offen?</p></main>`; return; }
@@ -738,6 +752,7 @@ function bootJoinForm() {
   $('#cjb').onclick = go; $('#cj').onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 const isTouchPhone = matchMedia('(max-width: 700px)').matches && !P.has('lehrer');
+if (!P.get('join')) cleanMe('');
 if (P.get('join')) bootStudent(P.get('join'));
 else if (P.has('sus') || (isTouchPhone && !LS.get('lw.sess', null) && !LS.get('lw.draft', null))) bootJoinForm();
 else bootTeacher();
