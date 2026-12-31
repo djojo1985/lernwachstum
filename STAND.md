@@ -7,6 +7,7 @@
 - 31.12.2026: Agenten-Ordner angelegt (`CLAUDE.md`, zwei Gedächtnis-Dateien, Anleitung `neues-tool-bauen`).
 - 31.12.2026: Kurztest lokal: alle drei Seiten laden ohne Skriptfehler, Lehrer- und SuS-Ansicht verbinden sich mit `?local=1`.
 - 31.12.2026: Schriften liegen lokal in `fonts/` statt bei Google Fonts; in allen neun Bildwelten im Browser geprüft (Chromium).
+- 31.12.2026: Datenschutz-Abschnitt im README an den Code angeglichen (Verbindungsserver, Schriften, Speicherung auf dem SuS-Gerät).
 
 ## Offen
 - 31.12.2026: Zwei Pull Requests warten auf Übernahme: Agenten-Ordner und lokale Schriften.
